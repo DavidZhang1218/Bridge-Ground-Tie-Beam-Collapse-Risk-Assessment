@@ -1,0 +1,94 @@
+#mr-detail {max-width:1350px}
+#mr-detail .mr-editor {font:14px/1.42 Arial,sans-serif;color:#000;color-scheme:light;--rule:#d5e0eb;--blue:#145c9f;--tint:#eaf3fc;--muted:#425d74}
+#mr-detail .mr-editor * {box-sizing:border-box}
+#mr-detail .mr-editor .ed-shell {border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:#f2f6fa}
+#mr-detail .mr-editor :is(button,input,select,textarea) {appearance:auto;font:inherit;color:#000;background:white;border:1px solid #bfcfdf;box-shadow:none;border-radius:6px;padding:8px 10px;min-width:0;margin:0;line-height:1.25}
+#mr-detail .mr-editor :is(button,select) {cursor:pointer}
+#mr-detail .mr-editor button {display:inline-flex;align-items:center;justify-content:center;gap:5px;font-weight:600;white-space:nowrap}
+#mr-detail .mr-editor button:hover:not(:disabled) {background:#e9f2fe;border-color:#5093ce;color:#134b80}
+#mr-detail .mr-editor button:disabled {opacity:.48;cursor:default}
+#mr-detail .mr-editor .primary {background:#175e9f;border-color:#175e9f;color:#fff}
+#mr-detail .mr-editor .primary:hover:not(:disabled) {background:#104a83;color:white}
+#mr-detail .mr-editor button[aria-pressed=true] {background:#e8f2ff;border-color:#5792c5;color:#123f76}
+#mr-detail .mr-editor :is(button,select,input,textarea):focus-visible {outline:2px solid #4a96e7;outline-offset:1px}
+#mr-detail .mr-editor :is(h2,h3,b,strong,p,label,span,div) {color:inherit;font-family:inherit;line-height:1.35;margin:0}
+#mr-detail .mr-editor h2 {font-size:18px;font-weight:600}
+#mr-detail .mr-editor h3 {font-size:16px;font-weight:600}
+#mr-detail .mr-editor .rowx {display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+#mr-detail .mr-editor .between {justify-content:space-between}
+#mr-detail .mr-editor .ed-title {background:#15375c;color:white;padding:13px 16px;gap:14px}
+#mr-detail .mr-editor .ed-title h2 {flex:1;min-width:180px}
+#mr-detail .mr-editor .ed-title button {color:#fff;border-color:#6486a8;background:transparent;font-size:13px}
+#mr-detail .mr-editor .tag {font-size:12px;font-weight:600;background:var(--tint);color:#184f86;border-radius:5px;padding:4px 8px}
+#mr-detail .mr-editor .warn {background:#fff1d8;color:#814400}
+#mr-detail .mr-editor .ed-body {display:grid;grid-template-columns:minmax(0,1fr) minmax(325px,33%);gap:14px;padding:14px}
+#mr-detail .mr-editor .ed-pane {background:white;border:1px solid var(--rule);border-radius:9px;overflow:hidden;min-width:0}
+#mr-detail .mr-editor .tools {padding:11px 13px;border-bottom:1px solid var(--rule);background:#fff}
+#mr-detail .mr-editor .tools button,#mr-detail .mr-editor .tiny {padding:6px 9px;font-size:13px;min-height:31px}
+#mr-detail .mr-editor .tools select {flex:1;max-width:320px;font-size:14px;font-weight:600}
+#mr-detail .mr-editor .muted {color:var(--muted);font-size:13px}
+#mr-detail .mr-editor .ed-art {display:flex;flex-direction:column;min-width:0}
+#mr-detail .mr-editor .stages {display:flex;flex-direction:column;flex:1;min-height:450px}
+#mr-detail .mr-editor .sheet {display:flex;flex-direction:column;flex:1 1 0;min-height:185px}
+#mr-detail .mr-editor .cap {background:#eff5fa;color:#214c71;padding:6px 14px;font-size:13px;min-height:31px;font-weight:bold;border-block:1px solid var(--rule)}
+#mr-detail .mr-editor .sheet:first-child .cap {border-top:0}
+#mr-detail .mr-editor .viewport {position:relative;overflow:hidden;flex:1;min-height:155px;touch-action:none;background:#fff;cursor:grab;user-select:none}
+#mr-detail .mr-editor .viewport:active {cursor:grabbing}
+#mr-detail .mr-editor .viewport img {max-width:none;max-height:none;position:absolute;pointer-events:none;transform-origin:top left;display:block;margin:0}
+#mr-detail .mr-editor .rect {position:absolute;box-sizing:border-box;border:2px solid var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent);cursor:move;touch-action:none;min-width:2px;min-height:2px}
+#mr-detail .mr-editor .rect.selected {z-index:2;box-shadow:0 0 0 1px #ffffff9c;outline:1px solid #ffffff94}
+#mr-detail .mr-editor .rect-label {position:absolute;top:-29px;left:-2px;background:var(--ink);padding:2px 6px;color:white;white-space:nowrap;font:600 12px/1.4 Arial,sans-serif;border-radius:3px}
+#mr-detail .mr-editor .handle {position:absolute;display:block;z-index:3;background:white;border:1.6px solid #155fa5;width:11px;height:11px;border-radius:2px;transform:translate(-50%,-50%);box-shadow:0 1px 2px #10325235}
+#mr-detail .mr-editor .handle:after {content:"";position:absolute;inset:-4px}
+#mr-detail .mr-editor .editbar {border-top:1px solid var(--rule);padding:10px 13px;gap:9px}
+#mr-detail .mr-editor .editbar select {max-width:175px;font-size:13px}
+#mr-detail .mr-editor .dimensions {font-size:12px;color:#284c6c;white-space:nowrap;font-variant-numeric:tabular-nums}
+#mr-detail .mr-editor .hint {padding:0 13px 12px}
+#mr-detail .mr-editor .ed-side {display:flex;flex-direction:column;gap:13px;padding:15px}
+#mr-detail .mr-editor .field {display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;min-width:0;flex:1 1 0}
+#mr-detail .mr-editor .field :is(input,select) {width:100%;font-size:16px;font-weight:500;font-variant-numeric:tabular-nums;min-height:39px}
+#mr-detail .mr-editor .fields {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#mr-detail .mr-editor .field small {font-size:12px;font-weight:400;color:#425d74}
+#mr-detail .mr-editor .notice {padding:10px 12px;border-radius:7px;font-size:13px;line-height:1.45}
+#mr-detail .mr-editor .notice b {display:block;margin-bottom:3px}
+#mr-detail .mr-editor .blue {background:#ebf4ff;color:#184c80}
+#mr-detail .mr-editor .rule {height:1px;background:var(--rule)}
+#mr-detail .mr-editor .below {margin-top:auto;display:flex;flex-direction:column;gap:10px}
+#mr-detail .mr-editor .below textarea {font-size:14px;font-weight:400;resize:vertical;min-height:51px}
+#mr-detail .mr-editor .below button {flex:1;min-height:37px}
+#mr-detail .mr-editor .summary {font-size:13px;display:grid;gap:5px}
+#mr-detail .mr-editor .summary .rowx {border-bottom:1px solid #e6ebf1;padding:5px 0}
+#mr-detail .mr-editor .number {font-variant-numeric:tabular-nums;font-weight:600}
+#mr-detail .mr-editor .score {display:grid;grid-template-columns:minmax(90px,1fr) 60px 78px;align-items:center;font-size:13px;gap:6px}
+#mr-detail .mr-editor .score input {width:100%;padding:6px}
+#mr-detail .mr-editor details summary {cursor:pointer;font-weight:600;font-size:13px}
+#mr-detail .mr-editor details .fields {padding:8px 0}
+#mr-detail .mr-editor .alert-field input {border-color:#c78625;background:#fffaef}
+#mr-detail .mr-editor .dirty {color:#745015;background:#fff2d4}
+#mr-detail .mr-editor [hidden] {display:none!important}
+@media(max-width:900px){#mr-detail .mr-editor .ed-body{grid-template-columns:1fr;padding:9px}#mr-detail .mr-editor .stages{height:470px;flex:none}#mr-detail .mr-editor .ed-title h2{font-size:16px}#mr-detail .mr-editor .handle{width:14px;height:14px}}
+@media(max-width:500px){#mr-detail .mr-editor .ed-body{padding:6px}#mr-detail .mr-editor .tools select{max-width:100%;flex-basis:100%}#mr-detail .mr-editor .ed-side{padding:11px}#mr-detail .mr-editor .ed-title h2{flex-basis:100%}#mr-detail .mr-editor .fields{gap:8px}#mr-detail .mr-editor .field :is(input,select){font-size:16px}#mr-detail .mr-editor .editbar{padding:8px}}
+
+#mr-detail .mr-editor .ed-title h2,#mr-detail .mr-editor .ed-title button,#mr-detail .mr-editor .rect-label {color:#fff!important}
+#mr-detail .mr-editor .ed-title button {background:#214971!important}
+#mr-detail .mr-editor .ed-title button:hover {background:#2e5b88!important}
+#mr-detail .mr-editor .ed-pane, #mr-detail .mr-editor .ed-pane :is(input,select,textarea,button) {color:#000!important}
+#mr-detail .mr-editor .ed-pane :is(input,select,textarea,button) {background-color:#fff!important}
+#mr-detail .mr-editor .ed-pane :is(button:hover:not(:disabled),button[aria-pressed=true]) {background-color:#e6f1ff!important}
+#mr-detail .mr-editor .ed-pane button.primary {background:#175e9f!important;color:#fff!important}
+#mr-detail .mr-editor .ed-pane button.primary:hover:not(:disabled){background:#11477b!important}
+#mr-detail .mr-editor .ed-pane .rect-label {font-weight:600}
+#mr-detail .mr-editor .ed-pane .alert-field input {border-color:#c78625!important;background:#fffaef!important}
+#mr-detail .mr-editor .ed-pane :is(.field,.summary,.ed-form,h3,.below) {color:#000}
+#mr-detail .mr-editor .ed-pane .notice.warn {color:#814400}
+#mr-detail .mr-editor .ed-pane .notice.blue {color:#184c80}
+#mr-detail .mr-editor textarea::placeholder {color:#536980;font-weight:400}
+#mr-detail .mr-editor .below #ed-saveinfo {font-size:12px;min-height:16px}
+#mr-detail .mr-editor .below #ed-saveinfo:empty {display:none}
+
+#mr-detail .height-grid {display:grid;max-height:340px;overflow:auto;border:1px solid #d5e0eb;border-radius:7px}
+#mr-detail .height-row {display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;align-items:center;padding:6px 11px;border-bottom:1px solid #e3ebf2;font-size:14px;font-variant-numeric:tabular-nums}
+#mr-detail .height-row.head {background:#eff5fa;font-weight:600;position:sticky;top:0;padding-block:9px;font-size:13px;z-index:1}
+#mr-detail .height-row:last-child {border:0}
+#mr-detail .height-row input {width:100%;padding:7px;font-size:15px}
+#mr-detail .ed-pane details .height-grid {margin-top:9px;max-height:190px}

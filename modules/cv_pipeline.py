@@ -27,12 +27,17 @@ def _record(item: dict[str, Any]) -> dict[str, Any]:
     if pier_id is None:
         pier_id = item.get("pier_group_id")
     h1 = (item.get("beam_level") or {}).get("value")
+    # Retain the proposed correction as evidence, but review the actual OCR reading.
+    correction = (item.get("beam_level") or {}).get("correction")
+    if correction and correction.get("original_value") is not None:
+        h1 = correction["original_value"]
     h2 = (item.get("ground_level") or {}).get("value")
     return {
         "pier_id": int(pier_id) if pier_id is not None else None,
+        "direction": section_data.get("orientation"),
         "section": str(section) if section is not None else None,
         "h1_m": float(h1) if h1 is not None else None,
-        "h1_ocr_correction": (item.get("beam_level") or {}).get("correction"),
+        "h1_ocr_correction": correction,
         "h2_m": float(h2) if h2 is not None else None,
         "candidate_bbox": item.get("candidate_bbox"),
         "candidate_id": int(item.get("candidate_id", 0)),
@@ -130,7 +135,7 @@ def run_cv_pipeline(
     if any(item["h1_m"] is None for item in records):
         warnings.append("One or more beam elevations could not be read.")
     if any(item["h1_ocr_correction"] is not None for item in records):
-        warnings.append("One or more beam elevations were corrected using OCR alternatives and drawing geometry.")
+        warnings.append("Check the raw beam elevations in Module B. OCR alternatives suggest possible decimal errors.")
     if ground_data["status"] == "completed" and any(item["h2_m"] is None for item in records):
         warnings.append("One or more ground elevations could not be read.")
     if any(item["section"] is None for item in records):

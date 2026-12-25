@@ -17,6 +17,8 @@ import gradio as gr
 from modules.cv_pipeline import run_cv_pipeline
 from modules.pdf_input import render_drawing_pdf
 from modules.report import generate_report
+from modules.review.manual_review import Review
+from modules.review import review_ui
 from modules.risk import assess_records, validate_indicator_scores, validate_scoring
 from modules.visualization import draw_assessment_visualization
 from modules.vlm import extract_section_heights
@@ -43,12 +45,14 @@ DEFAULT_WEIGHTS = (0.125,) * 8
 DEFAULT_DEPTH_RI = (12.5, 37.5, 62.5, 87.5)
 LAMBDA_CHOICES = (0.9, 0.95, 1.0, 1.05, 1.1)
 DEPTH_BANDS = ("Below 3 m", "3 to below 5 m", "5 to 10 m", "Above 10 m")
+MANUAL_HEIGHTS = "manual-section-heights"
 MODEL_CHOICES = (
     ("Gemini 3 Flash", "gemini-3-flash-preview"),
     ("Gemini 3 Pro", "gemini-3.1-pro-preview"),
     ("Gemini 3.1 Flash Lite", "gemini-3.1-flash-lite"),
+    ("Manual heights in Module C (skip Gemini)", MANUAL_HEIGHTS),
 )
-CUSTOM_CSS = """
+CUSTOM_CSS = review_ui.CSS + """
 #title {text-align: center; margin-bottom: 1.5rem;}
 #title h1 {font-size: 2rem;}
 #assessment-run {background: #f97316; color: white; border-color: #f97316;}
@@ -179,15 +183,15 @@ def run_assessment(
     device: str,
     *assessment_values: object,
     progress: gr.Progress = gr.Progress(),
-) -> tuple[str, list[list[object]], str | None, list[str] | None, str | None, str | None, str | None]:
+) -> tuple[str, list[list[object]], str | None, list[str] | None, str | None, str | None, Review | None]:
     """Run all stages and return the current run's results for the interface."""
     pdf_path = Path(uploaded_pdf) if uploaded_pdf else sample_pdf_paths().get(selected_sample)
     if pdf_path is None or not pdf_path.is_file():
         return _error_outputs("Select a drawing PDF with a profile page and section pages.")
-    if not icl_image or not Path(icl_image).is_file():
+    if model_id != MANUAL_HEIGHTS and (not icl_image or not Path(icl_image).is_file()):
         return _error_outputs("Select a valid ICL reference image.")
     api_key = (api_key or os.getenv("GEMINI_API_KEY") or "").strip()
-    if not api_key:
+    if not api_key and model_id != MANUAL_HEIGHTS:
         return _error_outputs("Enter a Gemini API key or set GEMINI_API_KEY.")
     if not STAGE1.is_file() or not STAGE2.is_file():
         return _error_outputs("Required detection files are missing from the release package.")
@@ -214,29 +218,34 @@ def run_assessment(
             progress=lambda message: progress(CV_PROGRESS.get(message, 0.64), desc=f"CV/OCR: {message}"),
         )
         cv_seconds = time.perf_counter() - cv_started
-        progress(0.75, desc=f"CV/OCR complete ({cv_seconds:.1f}s); preparing Gemini request")
+        progress(0.75, desc=f"CV/OCR complete ({cv_seconds:.1f}s); preparing section heights")
         warnings = list(cv_result.get("warnings") or [])
         gemini_started = time.perf_counter()
-        try:
-            heights = _run_with_gemini_timer(
-                lambda: extract_section_heights(
-                    sections,
-                    Path(icl_image),
-                    api_key,
-                    model_id,
-                    status=lambda message: progress(
-                        0.78 if message.startswith("Preparing") else 0.83 if message.startswith("Waiting") else 0.88,
-                        desc=f"CV/OCR complete; Gemini: {message}",
-                    ),
-                ),
-                progress,
-                gemini_started,
-            )
-        except Exception as exc:
+        if model_id == MANUAL_HEIGHTS:
             heights = {}
-            warnings.append(f"Section height extraction failed: {_safe_error(exc, api_key)}")
+            warnings.append("Gemini skipped. Enter section heights in Module C.")
+        else:
+            try:
+                heights = _run_with_gemini_timer(
+                    lambda: extract_section_heights(
+                        sections,
+                        Path(icl_image),
+                        api_key,
+                        model_id,
+                        status=lambda message: progress(
+                            0.78 if message.startswith("Preparing") else 0.83 if message.startswith("Waiting") else 0.88,
+                            desc=f"CV/OCR complete; Gemini: {message}",
+                        ),
+                    ),
+                    progress,
+                    gemini_started,
+                )
+            except Exception as exc:
+                heights = {}
+                warnings.append(f"Section height extraction failed: {_safe_error(exc, api_key)}")
         gemini_seconds = time.perf_counter() - gemini_started
-        progress(0.91, desc=f"Gemini finished ({gemini_seconds:.1f}s); calculating results")
+        stage = "Gemini skipped" if model_id == MANUAL_HEIGHTS else f"Gemini finished ({gemini_seconds:.1f}s)"
+        progress(0.91, desc=f"{stage}. Calculating results")
         candidate_records = assess_records(cv_result.get("records", []), heights, scoring)
         records = [row for row in candidate_records if row.get("excavation_type") != "excluded"]
         summary = {
@@ -246,13 +255,14 @@ def run_assessment(
             "records": records,
             "excluded_candidate_count": len(candidate_records) - len(records),
             "section_heights_cm": heights,
+            "height_source": model_id,
             "stage_timings_s": {
                 "pdf_render": round(render_seconds, 2),
                 "cv_ocr": round(cv_seconds, 2),
                 "gemini": round(gemini_seconds, 2),
             },
             "indicator_scores": dict(zip(INDICATORS[:7], indicator_scores)),
-            "weights": scoring["weights"] if scoring else None,
+            "weights": scoring["weights"] if scoring else list(assessment_values[7:15]),
             "weight_note": (
                 "Equal weights of 0.125 are release defaults, not specified by the source interface or guideline."
                 if scoring and all(abs(weight - 0.125) < 1e-9 for weight in scoring["weights"])
@@ -273,18 +283,14 @@ def run_assessment(
             run_dir / "final_visualization.png",
             cv_result.get("artifacts", {}).get("ground_summary"),
         )
-        progress(0.96, desc="Results calculated; generating assessment report")
-        report_path = generate_report(
-            summary,
-            run_dir / "assessment_report.pdf",
-            profile_image=profile,
-            section_images=sections,
-            result_image=visualization,
-        )
+        progress(0.96, desc="Preparing manual review")
+        review = Review(run_dir, summary, candidate_records, profile, sections, visualization,
+                        cv_result.get("artifacts", {}))
+        review.initialize()
         progress(1.0, desc="Complete")
         status_parts = [
             f"Completed: {pdf_path.name}",
-            f"Records: {len(records)}",
+            f"Initial records: {len(records)}",
             f"Time: PDF {render_seconds:.1f}s | CV/OCR {cv_seconds:.1f}s | Gemini {gemini_seconds:.1f}s",
         ]
         if score_notice:
@@ -298,7 +304,7 @@ def run_assessment(
             [str(path) for path in sections],
             str(visualization),
             str(summary_path),
-            str(report_path),
+            review,
         )
     except Exception as exc:
         return _error_outputs(
@@ -309,84 +315,104 @@ def run_assessment(
 def build_interface() -> gr.Blocks:
     sample_names = list(sample_pdf_paths())
     with gr.Blocks(title="Bridge Component Construction Collapse Risk Assessment Tool") as demo:
-        gr.Markdown(
-            "# Bridge Component Construction Collapse Risk Assessment Tool\n\n"
-            "Upload a bridge drawing PDF with a profile page followed by section views, select a VLM, set indicator scores Ri, "
-            "and run the safety risk assessment.",
-            elem_id="title",
-        )
-        with gr.Row():
-            with gr.Column(scale=1):
-                gr.Markdown("## 1. Input files")
-                with gr.Row():
-                    sample = gr.Dropdown(
-                        choices=sample_names,
-                        value=sample_names[0] if sample_names else None,
-                        label="Sample drawing PDF",
-                        scale=4,
+        session = gr.State(None)
+        with gr.Column() as results_panel:
+            gr.Markdown(
+                "# Bridge Component Construction Collapse Risk Assessment Tool\n\n"
+                "Select a bridge drawing PDF, choose how to obtain section heights, and set the indicator scores. "
+                "Run the assessment and review Modules A–D to release the PDF report.",
+                elem_id="title",
+            )
+            with gr.Row():
+                with gr.Column(scale=1):
+                    gr.Markdown("## 1. Input files")
+                    with gr.Row():
+                        sample = gr.Dropdown(
+                            choices=sample_names,
+                            value=sample_names[0] if sample_names else None,
+                            label="Sample drawing PDF",
+                            scale=4,
+                        )
+                        refresh_samples = gr.Button("Refresh samples", scale=1)
+                    custom_pdf = gr.UploadButton(
+                        "Upload a bridge drawing PDF", file_types=[".pdf"], type="filepath"
                     )
-                    refresh_samples = gr.Button("Refresh samples", scale=1)
-                custom_pdf = gr.UploadButton(
-                    "Upload a bridge drawing PDF", file_types=[".pdf"], type="filepath"
-                )
-                uploaded_name = gr.Textbox(label="Uploaded PDF", interactive=False)
-                exemplar = gr.State(str(EXAMPLE))
-                exemplar_view = gr.Image(value=str(EXAMPLE), label="ICL reference image", interactive=False)
-                exemplar_upload = gr.UploadButton(
-                    "Replace ICL reference image", file_types=[".png", ".jpg", ".jpeg", ".webp"], type="filepath"
-                )
-                gr.Markdown("## 2. VLM setting")
-                model = gr.Dropdown(choices=MODEL_CHOICES, value="gemini-3-flash-preview", label="Select VLM")
-                key = gr.Textbox(label="API key", type="password", placeholder="Enter your Gemini API key")
-                with gr.Accordion("Compute device", open=False):
-                    device = gr.Dropdown(["cpu", "cuda:0"], value="cpu", label="Device")
-            with gr.Column(scale=1):
-                gr.Markdown("## 3. Indicator Score Ri setting")
-                indicator_scores = [
-                    gr.Number(label=name, value=score, precision=2)
-                    for name, score in zip(INDICATORS[:7], DEFAULT_RI)
-                ]
-                gr.Markdown(
-                    "Default P uses eight equal example weights (0.125 each). "
-                    "Open the settings below to edit the weights, λ, or depth Ri values."
-                )
-                with gr.Accordion("Advanced P calculation", open=False):
+                    uploaded_name = gr.Textbox(label="Uploaded PDF", interactive=False)
+                    exemplar = gr.State(str(EXAMPLE))
+                    exemplar_view = gr.Image(value=str(EXAMPLE), label="ICL reference image", interactive=False)
+                    exemplar_upload = gr.UploadButton(
+                        "Replace ICL reference image", file_types=[".png", ".jpg", ".jpeg", ".webp"], type="filepath"
+                    )
+                    gr.Markdown("## 2. VLM setting")
+                    model = gr.Dropdown(choices=MODEL_CHOICES, value="gemini-3-flash-preview", label="Select VLM")
+                    key = gr.Textbox(label="API key", type="password", placeholder="Enter your Gemini API key")
+                    with gr.Accordion("Compute device", open=False):
+                        device = gr.Dropdown(["cpu", "cuda:0"], value="cpu", label="Device")
+                with gr.Column(scale=1):
+                    gr.Markdown("## 3. Indicator Score Ri setting")
+                    indicator_scores = [
+                        gr.Number(label=name, value=score, precision=2)
+                        for name, score in zip(INDICATORS[:7], DEFAULT_RI)
+                    ]
                     gr.Markdown(
-                        "Enter all eight weights γ (each 0–1; total 1), λ, and four depth Ri scores "
-                        "to calculate P. Choose one Ri within each depth band's allowed range. "
-                        "The calculated d selects the corresponding band for each beam. "
-                        "The initial weights are equal example values (0.125 each), not guideline coefficients; "
-                        "edit them for your project."
+                        "Default P uses eight equal example weights (0.125 each). "
+                        "Open the settings below to edit the weights, λ, or depth Ri values."
                     )
-                    weights = [
-                        gr.Number(label=f"Weight γ: {name}", value=weight, precision=4)
-                        for name, weight in zip(INDICATORS, DEFAULT_WEIGHTS)
-                    ]
-                    factor = gr.Dropdown(
-                        choices=list(LAMBDA_CHOICES), value=1.0, label="Safety management factor λ"
-                    )
-                    depth_scores = [
-                        gr.Number(label=f"Depth score Ri: {band}", value=score, precision=2)
-                        for band, score in zip(DEPTH_BANDS, DEFAULT_DEPTH_RI)
-                    ]
-                with gr.Row():
-                    run_button = gr.Button("Run Safety Assessment", variant="primary", elem_id="assessment-run")
-                    clear_button = gr.Button("Clear Outputs")
-        gr.Markdown("---")
-        status = gr.Textbox(label="Status", lines=4)
-        results = gr.Dataframe(headers=list(TABLE_HEADERS), label="Assessment results", interactive=False)
-        with gr.Row():
-            profile_view = gr.Image(label="Profile drawing")
-            section_view = gr.Gallery(label="Section drawings", columns=2, height=300)
-            result_view = gr.Image(label="Final ground tie beam visualization")
-        with gr.Row():
-            json_file = gr.File(label="Structured results")
-            pdf_file = gr.File(label="Assessment report")
-        run_button.click(
+                    with gr.Accordion("Advanced P calculation", open=False):
+                        gr.Markdown(
+                            "Enter all eight weights γ (each 0–1; total 1), λ, and four depth Ri scores "
+                            "to calculate P. Choose one Ri within each depth band's allowed range. "
+                            "The calculated d selects the corresponding band for each beam. "
+                            "The initial weights are equal example values (0.125 each), not guideline coefficients; "
+                            "edit them for your project."
+                        )
+                        weights = [
+                            gr.Number(label=f"Weight γ: {name}", value=weight, precision=4)
+                            for name, weight in zip(INDICATORS, DEFAULT_WEIGHTS)
+                        ]
+                        factor = gr.Dropdown(
+                            choices=list(LAMBDA_CHOICES), value=1.0, label="Safety management factor λ"
+                        )
+                        depth_scores = [
+                            gr.Number(label=f"Depth score Ri: {band}", value=score, precision=2)
+                            for band, score in zip(DEPTH_BANDS, DEFAULT_DEPTH_RI)
+                        ]
+                    with gr.Row():
+                        run_button = gr.Button("Run Safety Assessment", variant="primary", elem_id="assessment-run")
+                        clear_button = gr.Button("Clear Outputs")
+            gr.Markdown("---")
+            status = gr.Textbox(label="Initial run status", interactive=False, lines=4)
+            review_button = gr.Button("Manual review", visible=False, variant="primary")
+            review_notice = gr.Markdown(visible=False)
+            results = gr.Dataframe(headers=list(TABLE_HEADERS), label="Assessment results", interactive=False)
+            with gr.Row():
+                profile_view = gr.Image(label="Profile drawing")
+                section_view = gr.Gallery(label="Section drawings", columns=2, height=300)
+                result_view = gr.Image(label="Final ground tie beam visualization")
+            with gr.Row():
+                json_file = gr.File(label="Structured results", interactive=False)
+                pdf_file = gr.File(label="Approved assessment report", interactive=False)
+        show, review_outputs, shared = review_ui.review_ui(
+            session, results_panel, pdf_file, results, generate_report,
+            result_view=result_view, json_file=json_file, format_rows=_display_rows,
+        )
+        review_button.click(show, session, review_outputs, **shared)
+
+        def reset():
+            return ("", [], None, None, None, None, None, None, gr.update(visible=False),
+                    gr.update(visible=False))
+
+        def finish(review):
+            return (gr.update(visible=review is not None),
+                    gr.update(visible=review is not None, value="The final PDF requires approval of Modules A–D."))
+
+        run_outputs = [status, results, profile_view, section_view, result_view, json_file, session]
+        reset_outputs = [*run_outputs, pdf_file, review_button, review_notice]
+        run_button.click(reset, outputs=reset_outputs, **shared).then(
             run_assessment,
             inputs=[sample, custom_pdf, exemplar, key, model, device, *indicator_scores, *weights, factor, *depth_scores],
-            outputs=[status, results, profile_view, section_view, result_view, json_file, pdf_file],
-        )
+            outputs=run_outputs, concurrency_id="assessment-review", concurrency_limit=1,
+        ).then(finish, session, [review_button, review_notice], **shared)
         custom_pdf.upload(
             lambda path: Path(path).name if path else "",
             inputs=custom_pdf,
@@ -403,10 +429,7 @@ def build_interface() -> gr.Blocks:
             inputs=exemplar_upload,
             outputs=[exemplar, exemplar_view],
         )
-        clear_button.click(
-            lambda: ("", [], None, None, None, None, None),
-            outputs=[status, results, profile_view, section_view, result_view, json_file, pdf_file],
-        )
+        clear_button.click(reset, outputs=reset_outputs, **shared)
     return demo
 
 
