@@ -54,7 +54,9 @@ MODEL_CHOICES = (
 )
 CUSTOM_CSS = review_ui.CSS + """
 #title {text-align: center; margin-bottom: 1.5rem;}
+#title h1, .assessment-heading h2 {font-family: Arial, sans-serif; font-weight: 700; line-height: 1.25;}
 #title h1 {font-size: 2rem;}
+.assessment-heading h2 {font-size: 1.5rem;}
 #assessment-run {background: #f97316; color: white; border-color: #f97316;}
 #assessment-run:hover {background: #ea580c; border-color: #ea580c;}
 """
@@ -325,7 +327,7 @@ def build_interface() -> gr.Blocks:
             )
             with gr.Row():
                 with gr.Column(scale=1):
-                    gr.Markdown("## 1. Input files")
+                    gr.Markdown("## 1. Input files", elem_classes="assessment-heading")
                     with gr.Row():
                         sample = gr.Dropdown(
                             choices=sample_names,
@@ -343,13 +345,13 @@ def build_interface() -> gr.Blocks:
                     exemplar_upload = gr.UploadButton(
                         "Replace ICL reference image", file_types=[".png", ".jpg", ".jpeg", ".webp"], type="filepath"
                     )
-                    gr.Markdown("## 2. VLM setting")
+                    gr.Markdown("## 2. VLM setting", elem_classes="assessment-heading")
                     model = gr.Dropdown(choices=MODEL_CHOICES, value="gemini-3-flash-preview", label="Select VLM")
                     key = gr.Textbox(label="API key", type="password", placeholder="Enter your Gemini API key")
                     with gr.Accordion("Compute device", open=False):
                         device = gr.Dropdown(["cpu", "cuda:0"], value="cpu", label="Device")
                 with gr.Column(scale=1):
-                    gr.Markdown("## 3. Indicator Score Ri setting")
+                    gr.Markdown("## 3. Indicator Score Ri setting", elem_classes="assessment-heading")
                     indicator_scores = [
                         gr.Number(label=name, value=score, precision=2)
                         for name, score in zip(INDICATORS[:7], DEFAULT_RI)

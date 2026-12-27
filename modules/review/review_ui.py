@@ -22,7 +22,7 @@ CSS = """
 .mr-card {width:100%;box-sizing:border-box;text-align:left;cursor:pointer;display:grid;gap:10px;
  padding:14px;border:1px solid #cedbe8;border-radius:12px;background:white;color:#132c47;font:15px/1.35 Arial,sans-serif}
 .mr-card:hover,.mr-card:focus-visible {border-color:#2063a4;box-shadow:0 2px 8px #1636571a}
-.mr-head {color:#185d9f;font-weight:bold}
+#mr-overview .mr-head {color:#185d9f;font-weight:700}
 .mr-tag {background:#eef3f8;color:#465e78;border-radius:6px;padding:4px 9px;font-size:13px}
 .mr-tag.Approved {background:#e3f6ee;color:#0c6a50}
 .mr-tag.Flagged,.mr-tag.Check,.mr-tag.Incomplete {background:#fff1d8;color:#864705}
@@ -31,7 +31,10 @@ CSS = """
 .mr-table td, .mr-table th {color:#000 !important}
 .mr-table td {background:#fff}
 #mr-overview .mr-table .mr-ocr td, #mr-detail .mr-table .mr-ocr td {background:#fff1d8}
-.mr-card strong {font-size:clamp(16px,1.55vw,21px);line-height:1.22;min-height:2.44em;text-wrap:balance}
+#mr-overview .mr-card strong {
+ font:700 clamp(16px,1.55vw,21px)/1.22 Arial,sans-serif;
+ max-width:23em;min-height:2.44em;text-wrap:balance
+}
 .mr-preview {display:flex;border:1px solid #dbe4ed;border-radius:7px;height:clamp(103px,15vh,142px);overflow:hidden;align-items:center}
 .mr-preview img {width:100%;min-width:0;height:100%;object-fit:contain}
 .mr-preview:has(table) img {width:38%;flex:none}
